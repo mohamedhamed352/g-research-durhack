@@ -1,0 +1,16 @@
+# Pinned to the versions this analysis was run against.
+
+# Core pipeline and notebook.
+pandas==2.3.3
+numpy==2.0.2
+matplotlib==3.9.4
+seaborn==0.13.2
+
+# Notebook and tests.
+jupyter==1.1.1
+nbclient==0.10.2
+pytest==8.4.2
+
+# Used only by the earlier war-prediction.ipynb.
+scipy==1.13.1
+scikit-learn==1.6.1

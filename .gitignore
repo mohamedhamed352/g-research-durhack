@@ -47,3 +47,7 @@ Thumbs.db
 # Data files (if you want to exclude large data files)
 # Uncomment the line below if you don't want to push the CSV
 # *.csv
+
+# Test / tooling caches
+.pytest_cache/
+.ipynb_checkpoints/
