@@ -1,138 +1,145 @@
-# World War 3 Prediction Analysis
+# WW3 Predictor
 
-A comprehensive data science project that uses historical battle data to predict the timing and participants of a potential World War 3 scenario.
+Estimating how often large-scale wars begin, from 3,500 years of battle data — and testing
+whether that rate can be projected forward.
 
-## Overview
+Built on the **HCED** (Historical Conflict Event Database): ~8,900 battles from 1468 BC to
+AD 2003, each scored on the Lehmann-Zhukov scale (1 = under 5,000 troops, 6 = over
+1,000,000). Battles at scale 5+ involve 500,000 or more combatants, the band containing
+both world wars.
 
-This project analyzes 17,762 historical battles from 1468 BC to August 2022 using the HCED (Historical Conflict Event Database) to identify patterns and predict future large-scale conflicts.
+The headline result is a negative one, and it is the interesting part: **the data supports
+a recurrence rate, but not a predicted year.**
 
-## Dataset
+---
 
-- **Source**: HCED Data v2.csv
-- **Records**: 17,762+ battle records
-- **Time Span**: 1468 BC to August 15, 2022
-- **Key Feature**: Lehmann-Zhukov Scale (1-6) measuring battle size
-  - Scale 1: <5,000 troops
-  - Scale 6: >1,000,000 troops
+## Results
 
-## Methodology
+Grouping the 87 scale-5+ battles into distinct wars gives **13 episodes across 3,471
+years**, and **3 since 1900** (WWI 1914-20, WWII/Korea 1937-51, Gulf 1991). A Poisson–Gamma
+model fitted over 1900-2003:
 
-The analysis employs multiple approaches:
+| | |
+|---|---|
+| Posterior mean rate | 0.034 war onsets / year |
+| Mean recurrence | ~30 years |
+| 90% credible interval | 0.010 – 0.068 /yr, i.e. **15 to 96 years** between wars |
+| P(≥1 onset within 50 yr of data end) | **75%** |
 
-1. **Historical Pattern Recognition**
-   - Analysis of World War I and II patterns
-   - Identification of mega-conflict cycles
-   - Temporal trend analysis
+### The rate is not stationary
 
-2. **Statistical Modeling**
-   - Poisson process for rare event prediction
-   - Exponential distribution for time-to-event
-   - Monte Carlo simulation (10,000 iterations)
+Fit the model on everything before a cut-off, then score what actually followed:
 
-3. **Machine Learning**
-   - Polynomial regression (degrees 1-3)
-   - Time series forecasting
-   - 5-year period aggregation for trend analysis
+| Fit on | Expected onsets | Observed |
+|---|---|---|
+| < 1500 | 1.27 | 6 |
+| < 1700 | 0.82 | 5 |
+| < 1800 | 0.53 | 5 |
+| < 1900 | 0.32 | 3 |
 
-4. **Current Geopolitical Data Integration**
-   - 2025 military spending data
-   - Nuclear arsenal inventories
-   - Active personnel counts
-   - Current tension hotspots
+It under-predicts by 5-10x at every cut-off. Partly that is measurement (size-scale
+coverage improves over time), partly real industrial-era escalation — the dataset cannot
+separate the two. Either way, a rate fitted on history is not a valid forecast, which is
+what rules out naming a year.
 
-## Key Findings
+### The answer moves with the thresholds
 
-### Predicted Year: **2025**
+Two knobs are set by hand: the scale that counts as a "large war", and the gap separating
+one war from the next. Sweeping both moves P(within 50 yr) across **45% – 92%**. Any single
+figure quoted without that range is overstated.
 
-**Confidence Ranges:**
-- High confidence (60%): 2018-2032
-- Medium confidence (80%): 2013-2037
-- Wide range (95%): 2005-2045
+---
 
-### Most Probable Scenario
-- **Name**: Taiwan Strait Crisis Escalation
-- **Probability**: 52%
-- **Primary Participants**: China, Taiwan, United States
-- **Risk Level**: CRITICAL
+## Method
 
-### Tier 1 Participants (>90% probability)
-1. United States (99%)
+The analysis lives in [`ww3_analysis.ipynb`](ww3_analysis.ipynb); the reusable pipeline and
+model are in [`hced.py`](hced.py).
 
-### Tier 2 Participants (70-90% probability)
-- China (86%)
-- Russia (71%)
+**1. Data integrity.** Three properties of the source file change the numbers if handled
+naively:
 
-### Tier 3 Participants (50-70% probability)
-- India (62%)
-- United Kingdom (58%)
-- France (50%)
+- A blank row follows every record, so 17,762 CSV rows hold 8,881 battles.
+- Some years are ranges (`"1941-1942"`). A plain `to_numeric` drops 184 of them, skewed
+  towards long multi-year engagements.
+- `"World War I"` is a substring of `"World War II"`, so a case-insensitive
+  `str.contains("World War I")` matches 731 battles — both wars combined.
 
-## Project Structure
+**2. Measurement bias.** The size scale is missing for 45% of battles, and not at random:
+coverage runs from ~20% in the medieval record to ~67% after 1900. Any count of large
+battles is a count of *scored* battles, biased towards making the modern era look
+unprecedented.
 
-```
-g-research/
-├── HCED Data v2.csv          # Historical battle dataset
-├── war-prediction.ipynb      # Main analysis notebook (47 cells)
-└── README.md                 # This file
-```
+**3. War-level events.** WWII alone contributes 46 scale-5+ battles, so battles are not
+independent arrivals. Contiguous years collapse into episodes, making the modelled event a
+war *onset*.
 
-## Requirements
+**4. Poisson–Gamma rate model.** Conjugate, Jeffreys prior. The exposure window runs to the
+end of the data, so quiet years count as evidence. Integrating over the posterior rather
+than plugging in its mean gives a genuinely wider predictive distribution — with three
+events, that difference dominates.
 
-```python
-pandas
-numpy
-matplotlib
-seaborn
-scikit-learn
-scipy
-```
+**5. Backtest and sensitivity.** As above.
 
-## Installation
+**6. Assumptions kept separate from results.** Country risk scores and scenario
+probabilities of the kind usually attached to this question are assumed constants, not
+estimates — the HCED holds no dyadic, economic or alliance data to fit them from. The
+notebook keeps such a layer, labelled as input, and shows that its two hand-picked
+constants alone move the implied year across a **37-year span** with the historical data
+held fixed.
 
-1. Clone this repository:
+---
+
+## Repository
+
+| File | |
+|---|---|
+| [`ww3_analysis.ipynb`](ww3_analysis.ipynb) | Main analysis, 8 executed cells |
+| [`hced.py`](hced.py) | Data pipeline, episode extraction, rate model |
+| [`tests/test_hced.py`](tests/test_hced.py) | 28 tests over parsing, grouping and the model |
+| `war-prediction.ipynb` | Earlier exploratory pass, superseded |
+| `HCED Data v2.csv` | Source dataset |
+
+`hced.py` depends only on pandas and numpy — the Gamma quantile and density it needs are
+implemented directly (`_gamma_ppf`, `_gamma_pdf`), verified against chi-square tables and
+numerical quadrature.
+
+---
+
+## Setup
+
 ```bash
-git clone https://github.com/yourusername/g-research.git
-cd g-research
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+
+jupyter notebook ww3_analysis.ipynb
 ```
 
-2. Install required packages:
+Tests:
+
 ```bash
-pip install pandas numpy matplotlib seaborn scikit-learn scipy
+python -m pytest tests/ -q
 ```
 
-3. Open the Jupyter notebook:
-```bash
-jupyter notebook war-prediction.ipynb
-```
+---
 
-## Usage
+## Limitations
 
-Run all cells in `war-prediction.ipynb` sequentially. The notebook is organized into sections:
+- The data ends in **2003**, so the last two decades are absent.
+- Size-scale coverage is 55% overall and era-dependent; no imputation is attempted.
+- Battle records cannot see wars that were deterred, and under-represent non-Western
+  conflict throughout.
+- Scale ≥ 5 puts the 1991 Gulf War in the same class as WWII; the dataset has no measure
+  separating "large war" from "world war".
 
-1. **Documentation Guide** - Explains each cell's purpose
-2. **Data Loading** - Loads and cleans the HCED dataset
-3. **Temporal Analysis** - Analyzes battle frequency over time
-4. **Statistical Modeling** - Poisson and exponential models
-5. **Machine Learning** - Time series forecasting
-6. **Specific Predictions** - Year and country predictions
-7. **Current Data Integration** - 2025 geopolitical situation
-8. **Final Synthesis** - Comprehensive prediction
+The limiting factor is the dataset, not the model. Joining to
+[Correlates of War](https://correlatesofwar.org/), [UCDP](https://ucdp.uu.se/),
+[SIPRI](https://www.sipri.org/) or the Militarized Interstate Disputes series is the
+productive next direction.
 
-## Important Disclaimer
+---
 
-⚠️ **This is a statistical model based on historical patterns - NOT a prophecy.**
+## Disclaimer
 
-Human decisions, diplomacy, and leadership can prevent this outcome. Understanding the risks is the first step toward preventing them. This analysis is for educational and research purposes only.
-
-## License
-
-This project is for educational purposes. Please cite appropriately if using this analysis.
-
-## Author
-
-Analysis conducted in November 2025 using historical data and current geopolitical assessments.
-
-## Acknowledgments
-
-- HCED (Historical Conflict Event Database) for comprehensive battle data
-- Various open-source data providers for current military statistics
+Educational and research use. This is a statistical description of a historical record with
+known biases — not a forecast, and explicitly not a prediction of any specific future event.
